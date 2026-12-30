@@ -1,1 +1,62 @@
+const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers]
+});
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName('проверка')
+    .setDescription('Проверить работу SEVER RP BOT'),
+
+  new SlashCommandBuilder()
+    .setName('выдать_роль')
+    .setDescription('Выдать роль участнику')
+    .addUserOption(option =>
+      option.setName('участник').setDescription('Кому выдать роль').setRequired(true))
+    .addRoleOption(option =>
+      option.setName('роль').setDescription('Какую роль выдать').setRequired(true))
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+].map(command => command.toJSON());
+
+client.once('ready', async () => {
+  console.log(`SEVER RP BOT запущен: ${client.user.tag}`);
+
+  const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
+
+  try {
+    await rest.put(
+      Routes.applicationCommands(client.user.id),
+      { body: commands }
+    );
+    console.log('Команды зарегистрированы');
+  } catch (error) {
+    console.error(error);
+  }
+});
+
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  if (interaction.commandName === 'проверка') {
+    await interaction.reply('✅ SEVER RP BOT работает!');
+  }
+
+  if (interaction.commandName === 'выдать_роль') {
+    const user = interaction.options.getUser('участник');
+    const role = interaction.options.getRole('роль');
+
+    try {
+      const member = await interaction.guild.members.fetch(user.id);
+      await member.roles.add(role);
+      await interaction.reply(`✅ Роль ${role.name} выдана участнику ${user.tag}.`);
+    } catch (error) {
+      await interaction.reply({
+        content: '❌ Не удалось выдать роль. Проверь права бота и положение его роли.',
+        ephemeral: true
+      });
+    }
+  }
+});
+
+client.login(process.env.DISCORD_TOKEN);
